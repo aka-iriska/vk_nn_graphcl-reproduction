@@ -40,14 +40,20 @@ class GINEncoder(nn.Module):
         pooled_layers = []
 
         for conv, norm in zip(self.convs, self.norms):
+            # GINConv суммирует векторы соседей по edge_index,
+            # добавляет свой вектор с весом 1 + eps
+            # и применяет MLP к каждой вершине отдельно.
             messages = conv(x, edge_index)
             activated = F.relu(messages)
             x = norm(activated)
 
-            # size нужен, чтобы граф без вершин получил нулевую строку, а не пропал
+            # batch хранит номер графа для каждой вершины.
+            # Складываем векторы по этому номеру и получаем по одной строке на граф.
+            # size сохраняет нулевую строку для графа без вершин.
             pooled = global_add_pool(x, batch, size=num_graphs)
             pooled_layers.append(pooled)
 
+        # Соединяем суммы по слоям в один вектор на граф (3 слоя по 32 числа дают 96).
         embeddings = torch.cat(pooled_layers, dim=1)
         return embeddings
 
@@ -60,10 +66,10 @@ def init_linear(module: nn.Module) -> None:
 
 
 class GraphCL(nn.Module):
-    """Кодировщик с проекционной головой из unsupervised_TU/gsimclr.py (Shen-Lab/GraphCL, LICENSE-GraphCL)."""
+    """Кодировщик GIN и MLP из unsupervised_TU/gsimclr.py (Shen-Lab/GraphCL, LICENSE-GraphCL)."""
 
     def __init__(self, num_features: int, hidden_dim: int, num_layers: int) -> None:
-        """Создаёт кодировщик и голову."""
+        """Создаёт кодировщик GIN и отдельный MLP для векторов графов."""
         super().__init__()
         self.encoder = GINEncoder(num_features, hidden_dim, num_layers)
 
@@ -74,8 +80,8 @@ class GraphCL(nn.Module):
         self.apply(init_linear)
 
     def forward(self, x: torch.Tensor, edge_index: torch.Tensor, batch: torch.Tensor, num_graphs: int) -> torch.Tensor:
-        """Возвращает проекции графов для функции потерь."""
+        """Преобразует векторы графов с помощью MLP для расчёта потерь."""
         embeddings = self.encoder(x, edge_index, batch, num_graphs)
-        projections = self.head(embeddings)
+        mlp_vectors = self.head(embeddings)
 
-        return projections
+        return mlp_vectors

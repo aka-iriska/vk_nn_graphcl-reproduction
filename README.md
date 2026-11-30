@@ -1,7 +1,15 @@
 # GraphCL: воспроизведение и эксперименты
 
 Учебный проект по статье [Graph Contrastive Learning with Augmentations](https://arxiv.org/abs/2010.13902).
-Мы воспроизводим сценарий обучения без меток: сеть учит векторы графов без разметки, а качество этих векторов проверяется классификатором SVM.
+
+Статья проверяет GraphCL в четырёх сценариях:
+
+- semi-supervised learning, где сеть предобучают без меток, а потом дообучают на 1% или 10% меток;
+- unsupervised representation learning, где сеть обучают без меток, а по её векторам обучают SVM;
+- transfer learning, где сеть предобучают на одних данных, а дообучают и проверяют на других;
+- adversarial robustness, где проверяют устойчивость сети к атакам, намеренно меняющим граф.
+
+Мы воспроизводим один из них, unsupervised representation learning, на PROTEINS и NCI1.
 Основной датасет [PROTEINS, дополнительный NCI1](https://chrsmrrs.github.io/datasets/docs/datasets/).
 
 ## Кто за что отвечает

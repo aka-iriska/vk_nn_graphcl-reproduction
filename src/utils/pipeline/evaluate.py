@@ -65,6 +65,7 @@ def embed(encoder: nn.Module, graphs: list[Data], batch_size: int, device: str) 
     with torch.no_grad():
         for batch in loader:
             batch = batch.to(device)
+            # Для SVM берём векторы графов из GIN до преобразования в MLP.
             vectors = encoder(batch.x, batch.edge_index, batch.batch, batch.num_graphs)
 
             embedding_batches.append(vectors.cpu().numpy())
