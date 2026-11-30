@@ -222,7 +222,9 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# проект: скачанные датасеты, настройки IDE и черновые планы
-/data/
+# проект: кэш обработанных датасетов, настройки IDE и черновые документы
+# исходные файлы датасетов в data/*/raw хранятся в репозитории
+/data/*/processed/
+*~
 .idea/
-docs/superpowers/
+/docs/
