@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from utils.pipeline.evaluate import embed, svm_accuracy
+from utils.pipeline.evaluate import cross_validate, embed, svm_accuracy
 from utils.method.model import GINEncoder
 
 
@@ -59,6 +59,27 @@ def test_svm_accuracy_fails_when_selection_has_one_class():
 
     with pytest.raises(ValueError):
         svm_accuracy(embeddings, labels, seed=0, select_train=only_zeros)
+
+
+def test_cross_validate_averages_fold_scores():
+    """На каждом из 10 фолдов оценка получает отобранные объекты, а результат это среднее."""
+    labels = np.array([0, 1] * 30)
+    features = np.arange(60).reshape(60, 1)
+    sizes = []
+
+    def take_half(train_index, all_labels, seed):
+        """Оставляет половину обучающей части."""
+        return train_index[: len(train_index) // 2]
+
+    def count_score(train_x, train_y, test_x, test_y):
+        """Запоминает размеры частей и возвращает номер фолда."""
+        sizes.append((len(train_x), len(train_y), len(test_x), len(test_y)))
+        return float(len(sizes))
+
+    result = cross_validate(features, labels, seed=0, score_fold=count_score, select_train=take_half)
+
+    assert sizes == [(27, 27, 6, 6)] * 10
+    assert result == 5.5
 
 
 def test_embed_shapes_and_mode(toy_graphs):

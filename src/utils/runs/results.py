@@ -118,18 +118,37 @@ def summarize(rows: list[dict]) -> list[dict]:
     return summary
 
 
-def format_table(summary: list[dict]) -> str:
-    """Markdown-таблица по результату summarize."""
-    header = "| датасет | вариант | эпоха | точность, % | запусков | устройство |"
-    separator = "|---|---|---|---|---|---|"
-    lines = [header, separator]
+def format_score(item: dict) -> str:
+    """Среднее и разброс из строки summarize."""
+    return f"{item['mean']:.2f} ± {item['std']:.2f}"
 
-    for item in summary:
-        score = f"{item['mean']:.2f} ± {item['std']:.2f}"
-        cells = [item["dataset"], item["variant"], item["epoch"], score, item["runs"], item["devices"]]
-        texts = [str(cell) for cell in cells]
-        line = " | ".join(texts)
-        lines.append(f"| {line} |")
+
+def markdown_line(cells: list) -> str:
+    """Строка Markdown-таблицы."""
+    texts = [str(cell) for cell in cells]
+    line = " | ".join(texts)
+
+    return f"| {line} |"
+
+
+def markdown_table(columns: list[str], rows: list[list]) -> str:
+    """Markdown-таблица из названий столбцов и строк."""
+    separator = "|" + "---|" * len(columns)
+    lines = [markdown_line(columns), separator]
+    lines += [markdown_line(cells) for cells in rows]
 
     table = "\n".join(lines)
+    return table
+
+
+def format_table(summary: list[dict]) -> str:
+    """Markdown-таблица по результату summarize."""
+    columns = ["датасет", "вариант", "эпоха", "точность, %", "запусков", "устройство"]
+    rows = []
+    for item in summary:
+        score = format_score(item)
+        cells = [item["dataset"], item["variant"], item["epoch"], score, item["runs"], item["devices"]]
+        rows.append(cells)
+
+    table = markdown_table(columns, rows)
     return table

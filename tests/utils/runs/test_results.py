@@ -1,6 +1,13 @@
 import pytest
 
-from utils.runs.results import format_table, load_results, save_results, summarize
+from utils.runs.results import (
+    format_score,
+    format_table,
+    load_results,
+    markdown_table,
+    save_results,
+    summarize,
+)
 
 
 def make_result(seed: int, accuracy: float, device: str = "cpu") -> dict:
@@ -49,6 +56,20 @@ def test_summarize_lists_devices():
     summary = summarize(rows)
 
     assert summary[0]["devices"] == "RTX 5070, cpu"
+
+
+def test_markdown_table():
+    """Из названий столбцов и строк собирается Markdown-таблица."""
+    table = markdown_table(["a", "b"], [[1, "x"], [2, "y"]])
+
+    assert table == "| a | b |\n|---|---|\n| 1 | x |\n| 2 | y |"
+
+
+def test_format_score():
+    """Среднее и разброс пишутся с двумя знаками."""
+    item = {"mean": 72.0, "std": 2.0}
+
+    assert format_score(item) == "72.00 ± 2.00"
 
 
 def test_format_table_has_row():
