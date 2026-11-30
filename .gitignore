@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# проект: скачанные датасеты, настройки IDE и черновые планы
+/data/
+.idea/
+docs/superpowers/
