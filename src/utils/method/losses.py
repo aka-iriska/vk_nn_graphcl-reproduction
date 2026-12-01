@@ -19,12 +19,12 @@ def unit_rows(z: torch.Tensor) -> torch.Tensor:
 
 
 def original_loss(z1: torch.Tensor, z2: torch.Tensor, temperature: float) -> torch.Tensor:
-    """Функция потерь из unsupervised_TU/gsimclr.py (Shen-Lab/GraphCL, LICENSE-GraphCL).
+    """Лосс из unsupervised_TU/gsimclr.py (Shen-Lab/GraphCL, LICENSE-GraphCL).
 
     :param z1: Проекции первых видов, по строке на граф.
     :param z2: Проекции вторых видов в том же порядке.
     :param temperature: Температура.
-    :return: Средние потери по батчу.
+    :return: Средний лосс по батчу.
     """
     first = unit_rows(z1)
     second = unit_rows(z2)
@@ -36,7 +36,7 @@ def original_loss(z1: torch.Tensor, z2: torch.Tensor, temperature: float) -> tor
     row_sums = scores.sum(dim=1)
     negative = row_sums - positive
 
-    # TODO(fedin): другие функции потерь с этой же сигнатурой передаются в train через loss_fn
+    # TODO(fedin): другие функции расчёта лосса с этой же сигнатурой передаются в train через loss_fn
     ratio = positive / negative
     loss = -torch.log(ratio).mean()
     return loss

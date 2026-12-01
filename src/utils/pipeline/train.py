@@ -33,7 +33,7 @@ class Run:
 
 @dataclass
 class History:
-    """Потери по эпохам и точности SVM в выбранные эпохи."""
+    """Лосс по эпохам и точность SVM на выбранных эпохах."""
 
     losses: list[float] = field(default_factory=list)
     accuracies: dict[int, float] = field(default_factory=dict)
@@ -108,7 +108,7 @@ def train_epoch(
     optimizer: torch.optim.Optimizer,
     loss_fn: LossFunction,
 ) -> float:
-    """Одна эпоха обучения, возвращает средние потери на граф."""
+    """Обучает сеть одну эпоху и возвращает средний лосс на граф."""
 
     run.model.train()
     total_loss = 0.0
@@ -126,7 +126,7 @@ def train_epoch(
         loss.backward()
         optimizer.step()
 
-        # последний батч меньше остальных, поэтому потери взвешиваются по числу графов
+        # при усреднении лосса учитываем число графов в каждом батче
         batch_loss = loss.item()
         total_loss += batch_loss * first.num_graphs
         graph_count += first.num_graphs

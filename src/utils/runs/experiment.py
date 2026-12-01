@@ -9,19 +9,18 @@ from torch_geometric.data import Data
 from utils.config import Config
 from utils.pipeline.data import load_dataset
 from utils.runs.results import environment_info, load_results, make_row, save_results
-from utils.pipeline.train import History, Run, prepare_run, train
+from utils.pipeline.train import History, prepare_run, train
 
-# первый список это строки точностей, второй это строки потерь
+# первый список содержит строки с точностью, второй содержит строки с лоссом
 Rows = tuple[list[dict], list[dict]]
 
 
 logger = logging.getLogger(f"graphcl.{__name__}")
 
 
-def history_rows(run: Run, history: History, variant: str) -> Rows:
-    """Превращает историю обучения в строки точностей и потерь."""
-    config = run.config
-    info = environment_info(run.device)
+def history_rows(config: Config, device: str, history: History, variant: str) -> Rows:
+    """Формирует строки с точностью и лоссом из истории обучения."""
+    info = environment_info(device)
 
     accuracy_rows = []
     for epoch, accuracy in sorted(history.accuracies.items()):
@@ -41,7 +40,7 @@ def run_variant(config: Config, graphs: list[Data], variant: str, device: str | 
     run = prepare_run(config, graphs, device)
     history = train(run, **options)
 
-    rows = history_rows(run, history, variant)
+    rows = history_rows(config, run.device, history, variant)
     return rows
 
 
@@ -71,7 +70,7 @@ def run_grid(
 ) -> list[dict]:
     """Перебирает датасеты и seed, сохраняя результаты после каждого запуска.
 
-    :param run_one: Функция (config, graphs, device=...) со строками точностей и потерь.
+    :param run_one: Функция (config, graphs, device=...) со строками точности и лосса.
     :param base: Конфиг, в котором меняются dataset и seed.
     :param datasets: Названия датасетов.
     :param seeds: Значения seed.
