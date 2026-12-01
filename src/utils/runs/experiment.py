@@ -47,15 +47,10 @@ def run_variant(config: Config, graphs: list[Data], variant: str, device: str | 
 def log_accuracy(rows: list[dict]) -> None:
     """Сообщает точности только что законченного запуска."""
     for row in rows:
+        dataset, seed = row["dataset"], row["seed"]
+        variant, epoch = row["variant"], row["epoch"]
         percent = 100 * row["accuracy"]
-        logger.info(
-            "%s seed=%d %s, эпоха %d, точность %.2f%%",
-            row["dataset"],
-            row["seed"],
-            row["variant"],
-            row["epoch"],
-            percent,
-        )
+        logger.info(f"{dataset} seed={seed} {variant}, эпоха {epoch}, точность {percent:.2f}%")
 
 
 def run_grid(
@@ -91,7 +86,7 @@ def run_grid(
         for seed in seeds:
             config = replace(base, dataset=dataset, seed=seed)
             started = time.perf_counter()
-            logger.info("Запуск %s, seed=%d", dataset, seed)
+            logger.info(f"Запуск {dataset}, seed={seed}")
             accuracy_rows, loss_rows = run_one(config, graphs, device=device)
 
             save_results(results_path, accuracy_rows)
@@ -100,7 +95,7 @@ def run_grid(
 
             # время одного запуска помогает понять, сколько займут остальные
             elapsed = time.perf_counter() - started
-            logger.info("%s seed=%d завершён за %.0f с, результаты в %s", dataset, seed, elapsed, results_dir)
+            logger.info(f"{dataset} seed={seed} завершён за {elapsed:.0f} с, результаты в {results_dir}")
 
     all_rows = load_results(results_path)
     return all_rows

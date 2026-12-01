@@ -102,6 +102,32 @@ def encoder_accuracy(run: Run) -> float:
     return accuracy
 
 
+def evaluate_epoch(
+    run: Run,
+    history: History,
+    epoch: int,
+    on_evaluation: Callable[[Run, int], None] | None,
+) -> None:
+    """Оценивает SVM или передаёт выбранную эпоху обработчику."""
+    if on_evaluation is not None:
+        on_evaluation(run, epoch)
+        return
+
+    if epoch == 0:
+        stage = "Оценка SVM перед обучением"
+        result = "Точность до обучения"
+    else:
+        stage = f"Оценка SVM после эпохи {epoch}"
+        result = f"Точность после эпохи {epoch} составила"
+
+    logger.info(stage)
+    accuracy = encoder_accuracy(run)
+    history.accuracies[epoch] = accuracy
+
+    percent = 100 * accuracy
+    logger.info(f"{result} {percent:.2f}%")
+
+
 def train_epoch(
     run: Run,
     loader: DataLoader,
@@ -140,21 +166,24 @@ def train(
     pool: Sequence[Augmentation] | None = None,
     make_views: ViewMaker = original_views,
     loss_fn: LossFunction = original_loss,
+    *,
+    on_evaluation: Callable[[Run, int], None] | None = None,
 ) -> History:
     """Контрастивное обучение из unsupervised_TU/gsimclr.py (Shen-Lab/GraphCL, LICENSE-GraphCL).
 
     :param run: Результат prepare_run.
     :param pool: Аугментации; по умолчанию набор из конфига.
     :param make_views: Как из графа получить два вида.
-    :param loss_fn: Функция потерь от проекций и температуры.
-    :return: Потери и точности.
+    :param loss_fn: Функция расчёта лосса по векторам двух видов и температуре.
+    :param on_evaluation: Обработчик выбранной эпохи вместо стандартной оценки SVM.
+    :return: История лосса и точности.
     """
 
     config = run.config
     if pool is None:
         pool = build_pool(config)
 
-    logger.info("Обучение %s, seed=%d, устройство %s, эпох %d", config.dataset, config.seed, run.device, config.epochs)
+    logger.info(f"Обучение {config.dataset}, seed={config.seed}, устройство {run.device}, эпох {config.epochs}")
 
     # порядок батчей между эпохами не меняется, как у авторов
     dataset = ViewDataset(run.train_graphs, pool, make_views)
@@ -166,18 +195,14 @@ def train(
 
     # эпоха 0 это точность необученной сети
     if 0 in config.eval_epochs:
-        logger.info("Оценка SVM перед обучением")
-        history.accuracies[0] = encoder_accuracy(run)
-        logger.info("Точность до обучения %.2f%%", 100 * history.accuracies[0])
+        evaluate_epoch(run, history, 0, on_evaluation)
 
     for epoch in range(1, config.epochs + 1):
         loss = train_epoch(run, loader, optimizer, loss_fn)
         history.losses.append(loss)
-        logger.info("Эпоха %d/%d завершена, потери %.4f", epoch, config.epochs, loss)
+        logger.info(f"Эпоха {epoch}/{config.epochs} завершена, лосс {loss:.4f}")
 
         if epoch in config.eval_epochs:
-            logger.info("Оценка SVM после эпохи %d", epoch)
-            history.accuracies[epoch] = encoder_accuracy(run)
-            logger.info("Точность после эпохи %d составила %.2f%%", epoch, 100 * history.accuracies[epoch])
+            evaluate_epoch(run, history, epoch, on_evaluation)
 
     return history
