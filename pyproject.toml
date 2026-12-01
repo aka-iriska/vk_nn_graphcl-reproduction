@@ -16,7 +16,11 @@ cpu = ["torch==2.9.1"]
 gpu = ["torch==2.9.1"]
 
 [dependency-groups]
-dev = ["ipykernel", "pytest"]
+dev = [
+    "ipykernel",
+    "pyright[nodejs]>=1.1.414",
+    "pytest",
+]
 
 [tool.uv]
 package = false
