@@ -1,6 +1,6 @@
 import numpy as np
 
-from dulina.pipeline.labels import stratified_fraction
+from dulina.experiments.labels import stratified_fraction
 
 LABELS = np.array([0] * 60 + [1] * 40)
 TRAIN_INDEX = np.arange(0, 100, 2)

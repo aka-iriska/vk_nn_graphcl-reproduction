@@ -1,5 +1,4 @@
 from functools import partial
-from pathlib import Path
 
 import numpy as np
 from sklearn.model_selection import train_test_split
@@ -32,11 +31,3 @@ def accuracy_by_fraction(embeddings: np.ndarray, labels: np.ndarray, seed: int, 
 
     accuracy = svm_accuracy(embeddings, labels, seed, select_train=selector)
     return accuracy
-
-
-def labels_path(results_dir: str | Path, fraction: float) -> Path:
-    """Файл с результатами для одной доли меток."""
-    percent = round(100 * fraction)
-
-    path = Path(results_dir) / f"labels_{percent}.csv"
-    return path

@@ -1,43 +1,64 @@
 import logging
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
-from dulina.config import COMPARISONS, LABEL_FRACTIONS, TRAINED_VARIANTS, VARIANTS
-from dulina.pipeline.labels import labels_path
+from dulina.config import COMPARISONS, LABEL_FRACTIONS, VARIANTS
+from dulina.results_layout import labels_path, variant_epoch
 from utils.runs.results import format_score, load_results, markdown_table, summarize
+
+# (датасет, доля меток, вариант, seed)
+ResultKey = tuple[str, float, str, int]
 
 
 logger = logging.getLogger(f"graphcl.{__name__}")
 
 
-def variant_epoch(variant: str, final_epoch: int) -> int:
-    """Эпоха, с которой берётся результат варианта."""
-    return final_epoch if variant in TRAINED_VARIANTS else 0
+@dataclass(frozen=True)
+class ExperimentResults:
+    """Результаты одного эксперимента, разложенные для сравнения.
+
+    :param rows: Строка результата с нужной эпохой по ключу ResultKey.
+    :param fractions: Доли меток в порядке чтения.
+    :param seeds: Значения seed по датасету.
+    """
+
+    rows: dict[ResultKey, dict]
+    fractions: list[float]
+    seeds: dict[str, list[int]]
 
 
-def load_complete_rows(
+def load_experiment_results(
     results_dir: str | Path,
     final_epoch: int,
     fractions: Sequence[float] = LABEL_FRACTIONS,
-) -> dict:
-    """Читает результаты и отбирает seed, по которым есть всё и всё посчитано на одном устройстве.
+) -> ExperimentResults:
+    """Читает CSV одного эксперимента.
 
-    :param results_dir: Папка с results.csv и файлами labels_*.csv.
+    :param results_dir: Папка эксперимента с results.csv и файлами labels_*.csv.
     :param final_epoch: Эпоха, с которой берутся обученные варианты.
     :param fractions: Доли меньше 1.0; 100% всегда берётся из results.csv.
-    :return: Словарь с ключами rows, fractions, seeds и skipped.
+    :return: Результаты эксперимента.
     """
     results_dir = Path(results_dir)
-    logger.info("Чтение результатов эксперимента A из %s", results_dir)
+
+    logger.info(f"Чтение результатов из {results_dir}")
+
     paths = {fraction: labels_path(results_dir, fraction) for fraction in fractions}
     paths[1.0] = results_dir / "results.csv"
+    rows_by_fraction = {fraction: load_results(path) for fraction, path in paths.items()}
+    results = collect_results(rows_by_fraction, final_epoch)
+    return results
 
+
+def collect_results(rows_by_fraction: dict[float, list[dict]], final_epoch: int) -> ExperimentResults:
+    """Раскладывает строки CSV по ключу ResultKey и берёт только нужную эпоху каждого варианта."""
     rows = {}
     seen_seeds: dict[str, set[int]] = {}
-    for fraction, path in paths.items():
-        for row in load_results(path):
+    for fraction, fraction_rows in rows_by_fraction.items():
+        for row in fraction_rows:
             dataset, variant, seed = row["dataset"], row["variant"], row["seed"]
             seen_seeds.setdefault(dataset, set()).add(seed)
 
@@ -45,90 +66,84 @@ def load_complete_rows(
             if row["epoch"] == variant_epoch(variant, final_epoch):
                 rows[(dataset, fraction, variant, seed)] = row
 
-    complete_seeds, skipped_seeds = {}, {}
-    for dataset, seeds in sorted(seen_seeds.items()):
-        complete_seeds[dataset], skipped_seeds[dataset] = [], []
+    fractions = list(rows_by_fraction)
+    seeds = {dataset: sorted(found) for dataset, found in sorted(seen_seeds.items())}
 
-        for seed in sorted(seeds):
-            keys = [(dataset, fraction, variant, seed) for fraction in paths for variant in VARIANTS]
-            has_everything = all(key in rows for key in keys)
-            devices = {rows[key].get("device", "") for key in keys if key in rows}
-
-            is_complete = has_everything and len(devices) == 1
-            target = complete_seeds if is_complete else skipped_seeds
-            target[dataset].append(seed)
-
-    complete = {"rows": rows, "fractions": list(paths), "seeds": complete_seeds, "skipped": skipped_seeds}
-    return complete
+    results = ExperimentResults(rows, fractions, seeds)
+    return results
 
 
-def percents(complete: dict, dataset: str, fraction: float, variant: str) -> np.ndarray:
-    """Точности варианта в процентах по пригодным seed в одном и том же порядке."""
-    seeds = complete["seeds"][dataset]
-    values = [complete["rows"][(dataset, fraction, variant, seed)]["accuracy"] for seed in seeds]
+def percents(results: ExperimentResults, dataset: str, fraction: float, variant: str) -> np.ndarray:
+    """Точности варианта в процентах по всем seed в одном и том же порядке."""
+    seeds = results.seeds[dataset]
+
+    # если какой-то строки нет, здесь будет ошибка: расчёт нужно довести до конца
+    values = [results.rows[(dataset, fraction, variant, seed)]["accuracy"] for seed in seeds]
 
     return 100 * np.array(values)
 
 
-def groups(complete: dict) -> list[tuple[str, float]]:
-    """Пары (датасет, доля меток), для которых есть пригодные seed."""
-    return [
-        (dataset, fraction)
-        for dataset, seeds in complete["seeds"].items()
-        if seeds
-        for fraction in complete["fractions"]
-    ]
+def groups(results: ExperimentResults) -> list[tuple[str, float]]:
+    """Пары (датасет, доля меток)."""
+    return [(dataset, fraction) for dataset in results.seeds for fraction in results.fractions]
 
 
-def accuracy_table(complete: dict) -> str:
-    """Таблица точности всех вариантов: среднее и разброс (ddof=0) по пригодным seed."""
+def accuracy_table(results: ExperimentResults) -> str:
+    """Таблица точности всех вариантов: среднее и разброс (ddof=0) по seed."""
     table_rows = []
 
-    for dataset, fraction in groups(complete):
-        seeds = complete["seeds"][dataset]
-        selected = [complete["rows"][(dataset, fraction, variant, seed)] for variant in VARIANTS for seed in seeds]
+    for dataset, fraction in groups(results):
+        seeds = results.seeds[dataset]
+        selected = [results.rows[(dataset, fraction, variant, seed)] for variant in VARIANTS for seed in seeds]
 
         # у каждого варианта здесь одна эпоха, поэтому summarize даёт по одной строке на вариант
         items = {item["variant"]: item for item in summarize(selected)}
         scores = [format_score(items[variant]) for variant in VARIANTS]
 
-        # у пригодного seed все варианты посчитаны на одном устройстве
-        devices = items[VARIANTS[0]]["devices"]
-        table_rows.append([dataset, f"{round(100 * fraction)}%", *scores, len(seeds), devices])
+        # перечисляются все устройства, чтобы смешанные результаты были видны
+        devices = sorted({row.get("device", "") for row in selected})
+        device_list = ", ".join(devices)
+        table_rows.append([dataset, f"{round(100 * fraction)}%", *scores, len(seeds), device_list])
 
     columns = ["датасет", "меток", *VARIANTS, "seed", "устройство"]
     table = markdown_table(columns, table_rows)
     return table
 
 
-def difference_table(complete: dict) -> str:
+def difference_cells(differences: np.ndarray) -> tuple[str, str]:
+    """Средняя разница с разбросом (ddof=0) и число seed с приростом."""
+    # порог отсекает ошибки округления у равных чисел
+    positive_count = int((differences > 1e-9).sum())
+
+    score = f"{differences.mean():+.2f} ± {differences.std():.2f}"
+    count = f"{positive_count} из {len(differences)}"
+    return score, count
+
+
+def comparison_title(variant: str, control: str) -> str:
+    """Название сравнения из имён вариантов: что из чего вычитается; главное помечено."""
+    title = f"{variant} - {control}"
+    is_main = (variant, control) == COMPARISONS[0]
+
+    return f"{title} (главное)" if is_main else title
+
+
+def difference_table(
+    results: ExperimentResults,
+    *,
+    comparisons: Sequence[tuple[str, str]] = COMPARISONS,
+) -> str:
     """Таблица разниц внутри каждого seed: среднее, разброс (ddof=0) и число seed с приростом."""
     table_rows = []
 
-    for dataset, fraction in groups(complete):
-        for title, variant, control in COMPARISONS:
+    for dataset, fraction in groups(results):
+        for variant, control in comparisons:
             # у одного seed общие инициализация, фолды и метки, поэтому вычитаем попарно
-            differences = percents(complete, dataset, fraction, variant) - percents(complete, dataset, fraction, control)
-            # порог отсекает ошибки округления у равных чисел
-            positive_count = int((differences > 1e-9).sum())
-
-            score = f"{differences.mean():+.2f} ± {differences.std():.2f}"
-            count = f"{positive_count} из {len(differences)}"
+            differences = percents(results, dataset, fraction, variant) - percents(results, dataset, fraction, control)
+            score, count = difference_cells(differences)
+            title = comparison_title(variant, control)
             table_rows.append([dataset, f"{round(100 * fraction)}%", title, score, count])
 
     columns = ["датасет", "меток", "сравнение", "разница, пункты", "seed с приростом"]
     table = markdown_table(columns, table_rows)
     return table
-
-
-def skipped_note(complete: dict) -> str:
-    """Сообщение о seed, которые не вошли в таблицы."""
-    if not complete["seeds"]:
-        return "Результатов пока нет."
-
-    parts = [f"{dataset}: {seeds}" for dataset, seeds in complete["skipped"].items() if seeds]
-    if not parts:
-        return "Все найденные seed вошли в таблицы."
-
-    listed = "; ".join(parts)
-    return f"Не вошли в таблицы seed без полного набора результатов или с разными устройствами: {listed}."

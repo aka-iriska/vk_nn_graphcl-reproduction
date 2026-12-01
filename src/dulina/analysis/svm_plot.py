@@ -8,7 +8,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.svm import SVC
 
 from dulina.config import LABEL_FRACTIONS
-from dulina.pipeline.labels import stratified_fraction
+from dulina.experiments.labels import stratified_fraction
 
 
 def prepare_points(vectors: np.ndarray, train_indices: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -5,7 +5,7 @@ import torch
 from sklearn.preprocessing import StandardScaler
 from torch_geometric.data import Data
 
-from dulina.pipeline.labels import stratified_fraction
+from dulina.experiments.labels import stratified_fraction
 from utils.pipeline.evaluate import cross_validate
 
 

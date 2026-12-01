@@ -1,6 +1,10 @@
-from dulina.analysis.comparison import accuracy_table, difference_table, load_complete_rows, skipped_note
+import pytest
+
+from dulina.analysis.comparison import (
+    ExperimentResults, accuracy_table, difference_table, load_experiment_results,
+)
 from dulina.config import VARIANTS
-from dulina.pipeline.labels import labels_path
+from dulina.results_layout import labels_path
 from utils.runs.results import save_results
 
 # у каких вариантов результат берётся после обучения
@@ -32,9 +36,9 @@ def write_results(folder, rows: list[dict], few_rows: list[dict]) -> None:
     save_results(labels_path(folder, 0.1), few_rows)
 
 
-def load_toy(folder) -> dict:
-    """Читает пригодные строки для долей 10% и 100%."""
-    return load_complete_rows(folder, final_epoch=20, fractions=(0.1,))
+def load_toy(folder) -> ExperimentResults:
+    """Читает результаты для долей 10% и 100%."""
+    return load_experiment_results(folder, final_epoch=20, fractions=(0.1,))
 
 
 def test_paired_differences_show_stable_gain(tmp_path):
@@ -47,7 +51,7 @@ def test_paired_differences_show_stable_gain(tmp_path):
     table = difference_table(load_toy(tmp_path))
     lines = table.splitlines()
 
-    assert "| TOY | 100% | вклад весов (главное) | +1.00 ± 0.00 | 5 из 5 |" in lines
+    assert "| TOY | 100% | graphcl_recalibrated - batchnorm_only (главное) | +1.00 ± 0.00 | 5 из 5 |" in lines
 
 
 def test_intermediate_epochs_are_ignored(tmp_path):
@@ -57,34 +61,19 @@ def test_intermediate_epochs_are_ignored(tmp_path):
 
     table = difference_table(load_toy(tmp_path))
 
-    assert "| TOY | 100% | метод целиком | +5.00 ± 0.00 | 1 из 1 |" in table.splitlines()
+    assert "| TOY | 100% | graphcl - batchnorm_only | +5.00 ± 0.00 | 1 из 1 |" in table.splitlines()
 
 
-def test_only_seeds_complete_everywhere_are_used(tmp_path):
-    """Seed без какой-то доли меток или варианта не участвует ни в одной строке."""
-    full = seed_rows(0, 0.75, 0.70) + seed_rows(1, 0.95, 0.70) + seed_rows(2, 0.95, 0.70)
-    few_without_one_variant = [row for row in seed_rows(2, 0.9, 0.6) if row["variant"] != "majority"]
-    few = seed_rows(0, 0.65, 0.60) + few_without_one_variant
+def test_missing_row_is_an_error(tmp_path):
+    """Если расчёт не доведён до конца, таблица падает, а не пропускает seed молча."""
+    full = seed_rows(0, 0.75, 0.70) + seed_rows(1, 0.95, 0.70)
+    few = seed_rows(0, 0.65, 0.60)
     write_results(tmp_path, full, few)
 
-    complete = load_toy(tmp_path)
-    table = difference_table(complete)
+    results = load_toy(tmp_path)
 
-    assert complete["seeds"] == {"TOY": [0]}
-    assert complete["skipped"] == {"TOY": [1, 2]}
-    assert "| TOY | 100% | метод целиком | +5.00 ± 0.00 | 1 из 1 |" in table.splitlines()
-
-
-def test_seed_with_mixed_devices_is_skipped(tmp_path):
-    """Нельзя вычитать числа, посчитанные на разных устройствах."""
-    full = seed_rows(0, 0.75, 0.70) + seed_rows(1, 0.75, 0.70)
-    few = seed_rows(0, 0.65, 0.60) + seed_rows(1, 0.65, 0.60, device="RTX 5070")
-    write_results(tmp_path, full, few)
-
-    complete = load_toy(tmp_path)
-
-    assert complete["seeds"] == {"TOY": [0]}
-    assert complete["skipped"] == {"TOY": [1]}
+    with pytest.raises(KeyError):
+        difference_table(results)
 
 
 def test_accuracy_table_shows_seeds_and_devices(tmp_path):
@@ -103,8 +92,7 @@ def test_accuracy_table_shows_seeds_and_devices(tmp_path):
 
 def test_tables_without_results(tmp_path):
     """Без результатов остаются только шапки таблиц."""
-    complete = load_toy(tmp_path)
+    results = load_toy(tmp_path)
 
-    assert len(accuracy_table(complete).splitlines()) == 2
-    assert len(difference_table(complete).splitlines()) == 2
-    assert skipped_note(complete) == "Результатов пока нет."
+    assert len(accuracy_table(results).splitlines()) == 2
+    assert len(difference_table(results).splitlines()) == 2
