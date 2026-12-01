@@ -3,6 +3,8 @@ import pytest
 import torch
 from torch_geometric.data import Data
 
+from utils.pipeline.svm_backend import use_svm_backend
+
 
 def make_path_graph(num_nodes: int, label: int = 0, num_features: int = 3) -> Data:
     """Строит неориентированную цепочку с one-hot признаками."""
@@ -47,3 +49,11 @@ def fixed_seed() -> None:
     """Фиксирует генераторы случайных чисел перед каждым тестом."""
     np.random.seed(0)
     torch.manual_seed(0)
+
+
+@pytest.fixture(autouse=True)
+def cpu_svm():
+    """Выбор реализации SVM общий для процесса, поэтому после теста он возвращается на CPU."""
+    use_svm_backend("cpu")
+    yield
+    use_svm_backend("cpu")

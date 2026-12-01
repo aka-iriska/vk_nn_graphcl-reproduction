@@ -1,6 +1,6 @@
 import logging
 import random
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -18,6 +18,9 @@ from utils.method.views import ViewMaker, original_views
 
 
 logger = logging.getLogger(f"graphcl.{__name__}")
+
+# строит сеть по числу признаков вершины, размеру слоя и числу слоёв
+ModelBuilder = Callable[[int, int, int], GraphCL]
 
 
 @dataclass
@@ -74,8 +77,21 @@ def set_seed(seed: int) -> None:
     torch.backends.cudnn.deterministic = True
 
 
-def prepare_run(config: Config, graphs: list[Data], device: str | None = None) -> Run:
-    """Порядок из gsimclr.py (Shen-Lab/GraphCL): seed, перемешивание графов, создание сети."""
+def prepare_run(
+    config: Config,
+    graphs: list[Data],
+    device: str | None = None,
+    *,
+    build_model: ModelBuilder = GraphCL,
+) -> Run:
+    """Порядок из gsimclr.py (Shen-Lab/GraphCL): seed, перемешивание графов, создание сети.
+
+    :param config: Параметры запуска.
+    :param graphs: Графы датасета.
+    :param device: Устройство; по умолчанию выбирается автоматически.
+    :param build_model: Строит сеть по числу признаков, размеру слоя и числу слоёв; по умолчанию сеть авторов.
+    :return: Подготовленный запуск.
+    """
     device = device or default_device()
     set_seed(config.seed)
 
@@ -86,7 +102,7 @@ def prepare_run(config: Config, graphs: list[Data], device: str | None = None) -
     train_graphs = [eval_graphs[index] for index in order]
 
     num_features = graphs[0].x.size(1)
-    model = GraphCL(num_features, config.hidden_dim, config.num_layers)
+    model = build_model(num_features, config.hidden_dim, config.num_layers)
     model = model.to(device)
 
     run = Run(config, device, train_graphs, eval_graphs, model)

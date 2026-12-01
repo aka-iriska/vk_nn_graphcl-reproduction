@@ -1,9 +1,11 @@
 import pytest
 
+from utils.config import Config
 from utils.runs.results import (
     format_score,
     format_table,
     load_results,
+    make_row,
     markdown_table,
     save_results,
     summarize,
@@ -14,6 +16,13 @@ def make_result(seed: int, accuracy: float, device: str = "cpu") -> dict:
     """Одна строка результатов."""
     row = {"dataset": "TOY", "variant": "graphcl", "seed": seed, "epoch": 20, "accuracy": accuracy, "device": device}
     return row
+
+
+def test_accuracy_row_has_only_run_key_and_given_values():
+    """Строка результата не добавляет ничего сверх ключа запуска и переданных значений."""
+    row = make_row(Config(dataset="TOY"), "graphcl", 20, accuracy=0.5, device="cpu")
+
+    assert row == {"dataset": "TOY", "variant": "graphcl", "seed": 0, "epoch": 20, "accuracy": 0.5, "device": "cpu"}
 
 
 def test_save_results_replaces_same_key(tmp_path):

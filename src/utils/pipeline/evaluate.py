@@ -4,10 +4,11 @@ from functools import partial
 import numpy as np
 import torch
 from sklearn.model_selection import GridSearchCV, StratifiedKFold
-from sklearn.svm import SVC
 from torch import nn
 from torch_geometric.data import Data
 from torch_geometric.loader import DataLoader
+
+from utils.pipeline.svm_backend import current_svm_backend, make_svc, prepare_features
 
 C_GRID = [0.001, 0.01, 0.1, 1, 10, 100, 1000]
 
@@ -85,14 +86,14 @@ def svc_fold_score(
     test_x: np.ndarray,
     test_y: np.ndarray,
     seed: int,
+    backend: str = "cpu",
 ) -> float:
     """Точность SVC на одном фолде, как в evaluate_embedding.py (Shen-Lab/GraphCL, LICENSE-GraphCL)."""
-    # без random_state SVC берёт число из общего генератора NumPy и сдвигает аугментации
-    classifier = SVC(random_state=seed)
+    classifier, n_jobs, error_score = make_svc(seed, backend)
 
     # C подбирается только на обучающей части фолда
     parameters = {"C": C_GRID}
-    search = GridSearchCV(classifier, parameters, cv=5, scoring="accuracy", n_jobs=-1)
+    search = GridSearchCV(classifier, parameters, cv=5, scoring="accuracy", n_jobs=n_jobs, error_score=error_score)
     search.fit(train_x, train_y)
 
     score = search.score(test_x, test_y)
@@ -113,7 +114,11 @@ def svm_accuracy(
     :param select_train: Какие объекты обучающей части фолда видит SVM; тестовая часть не меняется.
     :return: Средняя точность на тестовых фолдах.
     """
-    score_fold = partial(svc_fold_score, seed=seed)
+    # значение передаётся дальше явно: параллельные процессы не видят выбор основного процесса
+    backend = current_svm_backend()
+    embeddings = prepare_features(embeddings, backend)
+
+    score_fold = partial(svc_fold_score, seed=seed, backend=backend)
 
     accuracy = cross_validate(embeddings, labels, seed, score_fold, select_train)
     return accuracy

@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+from typing import cast
 
 from torch_geometric.data import Data
 from torch_geometric.datasets import TUDataset
@@ -15,6 +16,7 @@ def load_dataset(name: str, root: str | Path = "data") -> list[Data]:
     dataset = TUDataset(root_path, name)
 
     graph_count = len(dataset)
-    graphs = [dataset[index] for index in range(graph_count)]
+    # по целому индексу датасет отдаёт Data, а в PyG тип объявлен шире
+    graphs = [cast(Data, dataset[index]) for index in range(graph_count)]
     logger.info(f"Датасет {name} загружен, графов {graph_count}")
     return graphs

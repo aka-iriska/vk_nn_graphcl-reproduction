@@ -1,5 +1,8 @@
 from dataclasses import dataclass
 
+# точность и разброс GraphCL без учителя из таблицы 4 статьи, в процентах
+PAPER_RESULTS = {"PROTEINS": (74.39, 0.45), "NCI1": (77.87, 0.41)}
+
 
 @dataclass(frozen=True)
 class Config:

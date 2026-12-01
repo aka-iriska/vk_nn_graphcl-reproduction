@@ -7,6 +7,7 @@ from conftest import make_path_graph
 from utils.config import Config
 from utils.method.augmentations import subgraph
 from utils.method.losses import original_loss
+from utils.method.model import GraphCL
 from utils.pipeline.train import prepare_run, train
 
 SMALL = Config(hidden_dim=8, batch_size=16, epochs=2, eval_epochs=(0, 2))
@@ -28,7 +29,7 @@ def assert_same_weights(first: dict, second: dict) -> None:
 
 
 def test_train_returns_history(toy_graphs):
-    """Возвращаются потери по эпохам и точности в заданные эпохи."""
+    """Сохраняются лосс по эпохам и точность на выбранных эпохах."""
     run = prepare_run(SMALL, toy_graphs, "cpu")
 
     history = train(run)
@@ -40,14 +41,14 @@ def test_train_returns_history(toy_graphs):
 
 
 def test_train_logs_epoch_progress(toy_graphs, caplog):
-    """Обучение сообщает номер эпохи и потери."""
+    """Обучение сообщает номер эпохи и лосс."""
     config = Config(hidden_dim=8, batch_size=16, epochs=1, eval_epochs=())
     run = prepare_run(config, toy_graphs, "cpu")
 
     with caplog.at_level(logging.INFO, logger="graphcl"):
         train(run)
 
-    assert any("Эпоха 1/1" in message and "потери" in message for message in caplog.messages)
+    assert any("Эпоха 1/1" in message and "лосс" in message for message in caplog.messages)
 
 
 def test_prepare_run_keeps_source_graphs(toy_graphs):
@@ -58,6 +59,21 @@ def test_prepare_run_keeps_source_graphs(toy_graphs):
 
     for graph, edges in zip(toy_graphs, old_edges):
         assert torch.equal(graph.edge_index, edges)
+
+
+def test_prepare_run_uses_passed_model_builder(toy_graphs):
+    """Сеть строит переданная функция с размерами из данных и конфига."""
+    calls = []
+
+    def build_model(num_features, hidden_dim, num_layers):
+        """Запоминает размеры и строит сеть поменьше."""
+        calls.append((num_features, hidden_dim, num_layers))
+        return GraphCL(num_features, hidden_dim=4, num_layers=1)
+
+    run = prepare_run(SMALL, toy_graphs, "cpu", build_model=build_model)
+
+    assert calls == [(3, SMALL.hidden_dim, SMALL.num_layers)]
+    assert run.model.encoder.output_dim == 4
 
 
 def test_evaluation_does_not_change_training(toy_graphs):
@@ -72,12 +88,12 @@ def test_evaluation_does_not_change_training(toy_graphs):
 
 
 def test_train_takes_temperature_from_config(toy_graphs):
-    """Температура из конфига доходит до функции потерь."""
+    """Температура из конфига передаётся в функцию расчёта лосса."""
     config = Config(hidden_dim=8, batch_size=16, epochs=1, eval_epochs=(), temperature=0.5)
     received = []
 
     def record_loss(z1, z2, temperature):
-        """Запоминает температуру и считает обычные потери."""
+        """Запоминает температуру и рассчитывает лосс."""
         received.append(temperature)
         return original_loss(z1, z2, temperature)
 
