@@ -1,0 +1,11 @@
+dataset,variant,seed,epoch,accuracy,device,torch,torch_geometric
+NCI1,c5_uniform,0,20,0.7807785888077858,cpu,2.9.1,2.8.1
+NCI1,c5_uniform,1,20,0.781265206812652,cpu,2.9.1,2.8.1
+NCI1,c5_uniform,2,20,0.7839416058394161,cpu,2.9.1,2.8.1
+NCI1,c5_uniform,3,20,0.7912408759124089,cpu,2.9.1,2.8.1
+NCI1,c5_uniform,4,20,0.7819951338199513,cpu,2.9.1,2.8.1
+PROTEINS,c5_uniform,0,20,0.734041184041184,cpu,2.9.1,2.8.1
+PROTEINS,c5_uniform,1,20,0.7494047619047619,cpu,2.9.1,2.8.1
+PROTEINS,c5_uniform,2,20,0.7501689189189189,cpu,2.9.1,2.8.1
+PROTEINS,c5_uniform,3,20,0.7376126126126127,cpu,2.9.1,2.8.1
+PROTEINS,c5_uniform,4,20,0.7304456241956242,cpu,2.9.1,2.8.1
