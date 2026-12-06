@@ -230,3 +230,11 @@ __marimo__/
 /docs/
 
 .DS_Store
+
+__MACOSX/
+/src/fedin/results/**/*.pt
+/src/fedin/results/**/*.pt.tmp
+/src/fedin/results_smoke/
+/src/fedin/results_pilot/
+/src/fedin/results_reproduce/
+/src/fedin/analysis_results_reproduce/
