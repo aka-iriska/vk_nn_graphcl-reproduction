@@ -1,0 +1,38 @@
+{
+  "config": {
+    "dataset": "PROTEINS",
+    "seed": 2,
+    "pool": "random2",
+    "drop_ratio": 0.1,
+    "subgraph_ratio": 0.2,
+    "edge_ratio": 0.1,
+    "mask_ratio": 0.1,
+    "hidden_dim": 32,
+    "num_layers": 3,
+    "batch_size": 128,
+    "lr": 0.01,
+    "epochs": 20,
+    "temperature": 0.1,
+    "eval_epochs": [
+      0,
+      10,
+      20
+    ]
+  },
+  "variant": "c3",
+  "head": "original",
+  "loss": "original_loss",
+  "weight_mode": null,
+  "weight_alpha": 0.8,
+  "weight_beta": 0.5,
+  "embedding_warmup": 3,
+  "schedule": false,
+  "schedule_high": 0.5,
+  "schedule_low": 0.1,
+  "vicreg_coefficients": [
+    25.0,
+    25.0,
+    1.0
+  ],
+  "evaluate": true
+}

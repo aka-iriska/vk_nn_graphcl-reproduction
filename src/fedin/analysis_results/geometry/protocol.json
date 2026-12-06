@@ -1,0 +1,34 @@
+{
+  "variants": [
+    "c0",
+    "c5",
+    "c5_uniform",
+    "c7",
+    "d1",
+    "d3"
+  ],
+  "datasets": [
+    "PROTEINS",
+    "NCI1"
+  ],
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "device": "cpu",
+  "tsne_seed": 0,
+  "tsne_samples": 1000,
+  "torch_version": "2.9.1",
+  "notes": [
+    "Before: reconstructed initialization, not saved checkpoint.",
+    "Alignment: one original/augmented pair per graph; fixed augmentation seed 10000+seed.",
+    "Uniformity: all distinct pairs of nonzero clean embeddings; t=2.",
+    "Labels only used for coloring t-SNE.",
+    "t-SNE: independent fits on same sampled graph indices; axes not comparable.",
+    "Raw h used for t-SNE; normalized vectors for alignment/uniformity.",
+    "Zero vectors excluded from angular metrics; valid counts and fractions reported."
+  ]
+}
